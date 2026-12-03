@@ -1,0 +1,1889 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Audio Box — Offline 48 kHz AI Audio Restoration</title>
+  <meta name="description" content="Audio Box runs 48 kHz neural denoising, dereverb, and vocal finishing 100% offline for creators." />
+  <meta name="theme-color" content="#0F0D11" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,330..500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-obsidian: #0C0A0E;
+      --bg-lowest: #0F0D11;
+      --surface: #151217;
+      --surface-low: #1D1B1F;
+      --surface-high: #2C292D;
+      --outline-variant: #4E444A;
+      --outline: #9A8D94;
+      --on-surface: #E7E0E7;
+      --on-surface-variant: #D1C3CA;
+      --primary: #E6B9D9;
+      --on-primary: #45263E;
+      --primary-container: #C49AB8;
+      --primary-fixed: #FFD7F2;
+      --secondary-container: #5A3E53;
+      --cream-btn: #F5E6F0;
+      --cream-ink: #2B1627;
+      --gutter: clamp(18px, 3.2vw, 44px);
+      --sans: "Inter", system-ui, -apple-system, sans-serif;
+      --display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+      --serif: "Newsreader", Georgia, "Times New Roman", serif;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg-lowest);
+      color: var(--on-surface);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--primary-fixed);
+      outline-offset: 3px;
+      border-radius: 8px;
+    }
+
+    #va-clock {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ======================================================
+       HERO SHELL & 3-SLICE HORIZON GLOW (VELVET NOIR)
+       ====================================================== */
+    .hero {
+      position: relative;
+      min-height: 100vh;
+      min-height: 100svh;
+      width: 100%;
+      isolation: isolate;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-lowest);
+    }
+
+    .bg-3slice {
+      position: absolute;
+      inset: 0;
+      z-index: -3;
+      pointer-events: none;
+      background: #FFFFFF;
+    }
+
+    .slice-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 52%;
+      background: linear-gradient(180deg, #0C0A0E 0%, #0F0D11 46%, #1D121F 84%, #2B172C 100%);
+    }
+
+    .slice-mid {
+      position: absolute;
+      top: 46%;
+      left: 0;
+      right: 0;
+      height: 28%;
+      background:
+        radial-gradient(ellipse 92% 95% at 50% 94%, rgba(255, 224, 244, 0.92) 0%, rgba(230, 185, 217, 0.65) 36%, rgba(114, 70, 102, 0.35) 68%, transparent 100%),
+        linear-gradient(180deg, #2B172C 0%, #52304C 32%, #9B6B8E 64%, #E6B9D9 88%, #FFD7F2 100%);
+    }
+
+    .slice-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 31%;
+      background: linear-gradient(
+        180deg,
+        rgba(255, 215, 242, 0) 0px,
+        rgba(255, 228, 246, 0.92) 40px,
+        #FFF7FC 58%,
+        #FFFFFF 100%
+      );
+    }
+
+    .eq-wrap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 18%;
+      height: clamp(190px, 34svh, 330px);
+      z-index: -2;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .eq-wrap svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ======================================================
+       NAVIGATION BAR
+       ====================================================== */
+    .nav {
+      position: relative;
+      z-index: 30;
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 18px var(--gutter);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .logo-tile {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--primary);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 14px rgba(230, 185, 217, 0.28);
+      flex-shrink: 0;
+    }
+
+    .brand-label {
+      font-family: var(--display);
+      font-weight: 600;
+      font-size: 16.5px;
+      letter-spacing: -0.02em;
+      color: #FFFFFF;
+    }
+
+    .nav-mid {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 13.5px;
+      color: var(--on-surface-variant);
+      white-space: nowrap;
+    }
+
+    .nav-link-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .nav-mid a,
+    .nav-drop-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--on-surface-variant);
+      transition: color 0.18s ease;
+    }
+
+    .nav-mid a:hover,
+    .nav-drop-btn:hover {
+      color: var(--primary-fixed);
+    }
+
+    .nav-dropdown {
+      position: absolute;
+      top: calc(100% + 12px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: 244px;
+      padding: 8px;
+      border-radius: 13px;
+      background: rgba(21, 18, 23, 0.96);
+      border: 1px solid rgba(230, 185, 217, 0.22);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 20px 44px rgba(12, 10, 14, 0.72);
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+      z-index: 50;
+    }
+
+    .nav-dropdown.open {
+      display: flex;
+    }
+
+    .nav-dropdown a {
+      padding: 8px 10px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--on-surface-variant);
+    }
+
+    .nav-dropdown a:hover {
+      background: rgba(230, 185, 217, 0.12);
+      color: var(--primary-fixed);
+    }
+
+    .nav-dropdown span.stage-tag {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--outline);
+    }
+
+    .nav-right {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .burger-btn {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      color: #FFFFFF;
+      border-radius: 8px;
+      transition: color 0.16s ease, background 0.16s ease;
+    }
+
+    .burger-btn:hover {
+      color: var(--primary-fixed);
+      background: rgba(230, 185, 217, 0.1);
+    }
+
+    .burger-popover {
+      position: absolute;
+      top: calc(100% + 10px);
+      right: 0;
+      width: min(260px, calc(100vw - 28px));
+      padding: 10px;
+      border-radius: 14px;
+      background: rgba(21, 18, 23, 0.96);
+      border: 1px solid rgba(230, 185, 217, 0.24);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 20px 44px rgba(12, 10, 14, 0.75);
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      z-index: 60;
+    }
+
+    .burger-popover.open {
+      display: flex;
+    }
+
+    .burger-popover a {
+      padding: 9px 11px;
+      border-radius: 9px;
+      font-size: 13px;
+      color: var(--on-surface-variant);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .burger-popover a:hover {
+      background: rgba(230, 185, 217, 0.12);
+      color: var(--primary-fixed);
+    }
+
+    .burger-popover .sep {
+      height: 1px;
+      background: rgba(230, 185, 217, 0.12);
+      margin: 4px 2px;
+    }
+
+    .burger-meta {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--outline);
+    }
+
+    /* ======================================================
+       HERO COPY & DIRECT DOWNLOAD ACTIONS
+       ====================================================== */
+    .hero-head {
+      position: relative;
+      z-index: 20;
+      width: 100%;
+      max-width: 920px;
+      margin: clamp(10px, 3svh, 34px) auto 0;
+      padding: 0 var(--gutter);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      opacity: 0;
+      transform: translateY(10px);
+    }
+
+    .headline {
+      font-family: var(--serif);
+      font-weight: 330;
+      font-size: clamp(34px, 5.1vw, 74px);
+      line-height: 1.03;
+      letter-spacing: -0.028em;
+      font-variation-settings: "opsz" 72;
+      color: #FFFFFF;
+      text-align: center;
+    }
+
+    .headline-desktop {
+      display: block;
+    }
+
+    .headline-desktop span {
+      display: block;
+    }
+
+    .headline-phone {
+      display: none;
+    }
+
+    .subline {
+      margin-top: clamp(12px, 1.8svh, 18px);
+      font-size: clamp(13.5px, 1.25vw, 15.5px);
+      line-height: 1.48;
+      color: var(--on-surface-variant);
+      max-width: 58ch;
+      text-wrap: balance;
+    }
+
+    .cta-row {
+      position: relative;
+      margin-top: clamp(16px, 2.3svh, 24px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 40px;
+      padding: 0 18px;
+      border-radius: 10px;
+      background: var(--cream-btn);
+      color: var(--cream-ink);
+      font-family: var(--display);
+      font-weight: 600;
+      font-size: 13.5px;
+      letter-spacing: -0.01em;
+      box-shadow: 0 8px 24px rgba(15, 13, 17, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      transition: transform 0.16s ease, background 0.16s ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-fixed);
+      transform: translateY(-1px);
+    }
+
+    .btn-glass-wrap {
+      position: relative;
+    }
+
+    .btn-glass {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 10px;
+      background: rgba(29, 27, 31, 0.72);
+      border: 1px solid rgba(230, 185, 217, 0.28);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #FFFFFF;
+      font-family: var(--display);
+      font-weight: 500;
+      font-size: 13.5px;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+    }
+
+    .btn-glass:hover {
+      background: rgba(69, 38, 62, 0.65);
+      border-color: rgba(255, 215, 242, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .download-menu {
+      position: absolute;
+      top: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(312px, calc(100vw - 28px));
+      padding: 8px;
+      border-radius: 13px;
+      background: rgba(21, 18, 23, 0.96);
+      border: 1px solid rgba(230, 185, 217, 0.26);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 22px 48px rgba(12, 10, 14, 0.76);
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+      z-index: 65;
+    }
+
+    .download-menu.open {
+      display: flex;
+    }
+
+    .dl-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      transition: background 0.15s ease;
+    }
+
+    .dl-item:hover {
+      background: rgba(230, 185, 217, 0.12);
+    }
+
+    .dl-item strong {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+
+    .dl-item small {
+      display: block;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--outline);
+      margin-top: 2px;
+    }
+
+    .dl-tag {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(230, 185, 217, 0.14);
+      color: var(--primary-fixed);
+      border: 1px solid rgba(230, 185, 217, 0.24);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* ======================================================
+       STAGE FOREGROUND: FLEX-CENTERED SILHOUETTE + ANCHORED CARDS
+       Resizing from left or right keeps cards glued to him!
+       ====================================================== */
+    .stage-floor {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: clamp(320px, 44svh, 470px);
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    .silhouette-anchor {
+      position: relative;
+      width: clamp(275px, 27vw, 390px);
+      flex: 0 0 auto;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .silhouette-motion {
+      position: relative;
+      width: 100%;
+      z-index: 2;
+      opacity: 0;
+      transform: translateY(14px);
+    }
+
+    .silhouette-img {
+      display: block;
+      width: 100%;
+      height: auto;
+      filter: brightness(0.05) sepia(0.26) hue-rotate(250deg) saturate(1.7);
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    /* Left Card ("Restore Take"): anchored directly to left neck of .silhouette-anchor */
+    .card-left {
+      position: absolute;
+      right: 64%;
+      bottom: 18%;
+      width: 248px;
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: rgba(255, 244, 251, 0.88);
+      border: 1px solid rgba(230, 185, 217, 0.55);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 20px 44px rgba(15, 13, 17, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      color: #151217;
+      z-index: 8;
+      pointer-events: auto;
+      opacity: 0;
+      transform: translateY(16px);
+    }
+
+    .card-left-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 7px;
+    }
+
+    .card-left-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: #151217;
+      display: grid;
+      place-items: center;
+    }
+
+    .card-left-meta {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 500;
+      color: #5A3E53;
+    }
+
+    .card-left-title {
+      font-family: var(--display);
+      font-weight: 600;
+      font-size: 13px;
+      color: #151217;
+      margin-bottom: 9px;
+    }
+
+    .card-left-controls {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .profile-field {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 0 7px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(69, 38, 62, 0.16);
+      color: #51314A;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .profile-field span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .profile-field:hover {
+      border-color: rgba(69, 38, 62, 0.35);
+      background: #FFFFFF;
+    }
+
+    .profile-menu {
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 6px);
+      width: 168px;
+      padding: 5px;
+      border-radius: 10px;
+      background: rgba(21, 18, 23, 0.96);
+      border: 1px solid rgba(230, 185, 217, 0.28);
+      box-shadow: 0 14px 32px rgba(12, 10, 14, 0.55);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 35;
+    }
+
+    .profile-menu.open {
+      display: flex;
+    }
+
+    .profile-opt {
+      width: 100%;
+      text-align: left;
+      padding: 7px 9px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      color: var(--on-surface-variant);
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .profile-opt:hover,
+    .profile-opt.active {
+      background: rgba(230, 185, 217, 0.18);
+      color: var(--primary-fixed);
+    }
+
+    .process-btn {
+      flex: 0 0 auto;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 8px;
+      background: #2B1627;
+      border: 1px solid rgba(255, 215, 242, 0.25);
+      color: var(--primary-fixed);
+      font-family: var(--display);
+      font-weight: 600;
+      font-size: 11.5px;
+      white-space: nowrap;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+
+    .process-btn:hover {
+      background: #45263E;
+      transform: translateY(-1px);
+    }
+
+    /* Right Card: anchored directly to right jaw/shoulder of .silhouette-anchor */
+    .card-right {
+      position: absolute;
+      left: 86%;
+      bottom: 6%;
+      width: 296px;
+      padding: 12px;
+      border-radius: 15px;
+      background-color: #F6F2F7;
+      background-image: radial-gradient(rgba(69, 38, 62, 0.14) 1px, transparent 1px);
+      background-size: 10px 10px;
+      border: 1px solid rgba(230, 185, 217, 0.52);
+      box-shadow: 0 18px 42px rgba(15, 13, 17, 0.26);
+      color: #1D1B1F;
+      z-index: 9;
+      pointer-events: auto;
+      opacity: 0;
+      transform: translateY(16px);
+    }
+
+    .tool-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .tool-chip {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      color: #5A3E53;
+      display: grid;
+      place-items: center;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .tool-chip:hover {
+      background: rgba(69, 38, 62, 0.1);
+      color: #2B1627;
+    }
+
+    .chat-bubble {
+      padding: 9px 11px;
+      border-radius: 10px 10px 10px 3px;
+      background: #151217;
+      color: #E7E0E7;
+      font-size: 11.5px;
+      line-height: 1.42;
+      margin-bottom: 9px;
+      box-shadow: 0 5px 14px rgba(15, 13, 17, 0.2);
+    }
+
+    .chat-input-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 5px 4px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(69, 38, 62, 0.15);
+    }
+
+    .chat-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      background: transparent;
+      font-family: var(--sans);
+      font-size: 11.5px;
+      color: #2B1627;
+    }
+
+    .chat-input::placeholder {
+      color: #7D6B76;
+    }
+
+    .send-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      color: #5A3E53;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: background 0.14s ease;
+    }
+
+    .send-btn:hover {
+      background: rgba(69, 38, 62, 0.12);
+    }
+
+    .mic-wrap {
+      position: relative;
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+
+    .mic-ring {
+      position: absolute;
+      inset: -4px;
+      border-radius: 999px;
+      border: 2px solid var(--primary);
+      opacity: 0.28;
+      transform: scale(1);
+      pointer-events: none;
+      box-shadow: 0 0 0 rgba(230, 185, 217, 0);
+    }
+
+    .mic-btn {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: #151217;
+      color: var(--primary-fixed);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 10px rgba(15, 13, 17, 0.35);
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+
+    .mic-btn:hover {
+      background: #2B1627;
+      transform: scale(1.06);
+    }
+
+    .mic-btn[aria-pressed="true"] {
+      background: #45263E;
+      color: #FFFFFF;
+    }
+
+    /* ======================================================
+       TABLET BREAKPOINT (769px – 1024px)
+       ====================================================== */
+    @media (max-width: 1024px) and (min-width: 769px) {
+      .silhouette-anchor {
+        width: clamp(260px, 34vw, 340px);
+      }
+
+      .card-left {
+        right: 54%;
+        bottom: 19%;
+        width: 244px;
+      }
+
+      .card-right {
+        left: 62%;
+        bottom: 4%;
+        width: 268px;
+      }
+    }
+
+    /* ======================================================
+       PHONE RESPONSIVE LAYOUT (<= 768px)
+       Silhouette stays centered; cards stick cleanly to him
+       ====================================================== */
+    @media (max-width: 768px) {
+      .hero {
+        min-height: max(100svh, 760px);
+      }
+
+      .nav-mid {
+        display: none;
+      }
+
+      .headline {
+        font-size: clamp(34px, 9.2vw, 48px);
+      }
+
+      .headline-desktop {
+        display: none;
+      }
+
+      .headline-phone {
+        display: block;
+      }
+
+      .headline-phone span {
+        display: block;
+      }
+
+      .eq-wrap {
+        bottom: 17%;
+        height: 185px;
+      }
+
+      .stage-floor {
+        min-height: 365px;
+        margin-top: 8px;
+      }
+
+      .silhouette-anchor {
+        width: clamp(225px, 64vw, 295px);
+      }
+
+      .card-left {
+        left: -14%;
+        right: auto;
+        bottom: 58%;
+        width: min(228px, 62vw);
+        padding: 10px 11px;
+      }
+
+      .card-right {
+        right: -12%;
+        left: auto;
+        bottom: 4%;
+        width: min(264px, 74vw);
+        padding: 10px 11px;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .btn-primary,
+      .btn-glass {
+        height: 38px;
+        padding: 0 14px;
+        font-size: 13px;
+      }
+
+      .download-menu {
+        left: auto;
+        right: 0;
+        transform: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .nav,
+      .hero-head,
+      .eq-wrap,
+      .silhouette-motion,
+      .card-left,
+      .card-right {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
+
+    /* ======================================================
+       VELVET NOIR SITE FOOTER
+       ====================================================== */
+    .site-footer {
+      position: relative;
+      background:
+        radial-gradient(ellipse 70% 120px at 50% 0%, rgba(90, 62, 83, 0.24) 0%, transparent 72%),
+        linear-gradient(180deg, #0C0A0E 0%, #0F0D11 100%);
+      border-top: 1px solid rgba(230, 185, 217, 0.22);
+      color: var(--on-surface-variant);
+      padding: clamp(44px, 6vw, 72px) var(--gutter) 28px;
+    }
+
+    .footer-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr 1fr 1fr;
+      gap: clamp(24px, 4vw, 48px);
+      align-items: start;
+    }
+
+    .footer-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .footer-tagline {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--outline);
+      max-width: 34ch;
+    }
+
+    .footer-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(230, 185, 217, 0.08);
+      border: 1px solid rgba(230, 185, 217, 0.2);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--primary);
+    }
+
+    .footer-status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #34D399;
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+    }
+
+    .footer-dl-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 9px;
+      background: var(--cream-btn);
+      color: var(--cream-ink);
+      font-family: var(--display);
+      font-weight: 600;
+      font-size: 12.5px;
+      transition: background 0.16s ease, transform 0.16s ease;
+    }
+
+    .footer-dl-cta:hover {
+      background: var(--primary-fixed);
+      transform: translateY(-1px);
+    }
+
+    .footer-col h3 {
+      font-family: var(--display);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--on-surface);
+      margin-bottom: 14px;
+    }
+
+    .footer-links {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .footer-links a,
+    .footer-links span {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--outline);
+      transition: color 0.16s ease;
+    }
+
+    .footer-links a:hover {
+      color: var(--primary-fixed);
+    }
+
+    .footer-chip {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(230, 185, 217, 0.1);
+      border: 1px solid rgba(230, 185, 217, 0.18);
+      color: var(--primary);
+    }
+
+    .footer-bottom {
+      margin-top: clamp(32px, 5vw, 48px);
+      padding-top: 18px;
+      border-top: 1px solid rgba(230, 185, 217, 0.12);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 20px;
+      font-size: 12px;
+      color: var(--outline);
+    }
+
+    .footer-bottom-right {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--outline);
+    }
+
+    @media (max-width: 900px) {
+      .footer-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .footer-grid {
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <span id="va-clock" aria-hidden="true"></span>
+
+  <section class="hero" id="hero" aria-label="Audio Box Hero" data-voice-state="loading" data-reduced-motion="false">
+    <!-- 3-slice Velvet Noir horizon atmosphere -->
+    <div class="bg-3slice" aria-hidden="true">
+      <div class="slice-top"></div>
+      <div class="slice-mid"></div>
+      <div class="slice-bottom"></div>
+    </div>
+
+    <!-- Dense pixel-dot inline SVG equaliser -->
+    <div class="eq-wrap" id="eq-wrap" aria-hidden="true">
+      <svg id="eq-svg" viewBox="0 0 1200 280" preserveAspectRatio="none"></svg>
+    </div>
+
+    <!-- Header Navigation -->
+    <header class="nav" id="nav">
+      <a class="brand" href="#" aria-label="Audio Box Home">
+        <span class="logo-tile" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+            <rect x="2.2" y="4.5" width="2.4" height="7" rx="1.1" fill="#0F0D11" />
+            <rect x="6.8" y="2.2" width="2.4" height="11.6" rx="1.1" fill="#0F0D11" />
+            <rect x="11.4" y="5.5" width="2.4" height="5" rx="1.1" fill="#0F0D11" />
+          </svg>
+        </span>
+        <span class="brand-label">Audio Box</span>
+      </a>
+
+      <nav class="nav-mid" aria-label="Primary navigation">
+        <div class="nav-link-wrap">
+          <button class="nav-drop-btn" id="pipeline-toggle" type="button" aria-expanded="false" aria-controls="pipeline-dropdown">
+            <span>Pipeline</span>
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6l4 4 4-4" />
+            </svg>
+          </button>
+          <div class="nav-dropdown" id="pipeline-dropdown" role="menu">
+            <a href="https://github.com/iamDVincci/audiobox-downloads#pipeline" target="_blank" rel="noopener">
+              <span>DPDFNet Denoise &amp; Restore</span>
+              <span class="stage-tag">S2–S3</span>
+            </a>
+            <a href="https://github.com/iamDVincci/audiobox-downloads#pipeline" target="_blank" rel="noopener">
+              <span>WPE Neural Dereverb</span>
+              <span class="stage-tag">S4</span>
+            </a>
+            <a href="https://github.com/iamDVincci/audiobox-downloads#pipeline" target="_blank" rel="noopener">
+              <span>LavaSR 48 kHz BWE</span>
+              <span class="stage-tag">S5</span>
+            </a>
+            <a href="https://github.com/iamDVincci/audiobox-downloads#pipeline" target="_blank" rel="noopener">
+              <span>Studio Vocal &amp; R128</span>
+              <span class="stage-tag">S6–S7</span>
+            </a>
+          </div>
+        </div>
+        <a href="https://github.com/iamDVincci/audiobox-downloads#installation" target="_blank" rel="noopener">Architecture</a>
+        <a href="https://github.com/iamDVincci/audiobox-downloads/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/iamDVincci/audiobox-downloads" target="_blank" rel="noopener">Offline Engine</a>
+      </nav>
+
+      <div class="nav-right">
+        <button class="burger-btn" id="burger-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="burger-popover">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 8.5h18M7 15.5h14" />
+          </svg>
+        </button>
+
+        <div class="burger-popover" id="burger-popover" role="menu">
+          <a href="https://github.com/iamDVincci/audiobox-downloads#pipeline" target="_blank" rel="noopener">
+            <span>Pipeline (S0–S8)</span>
+            <span class="burger-meta">ONNX</span>
+          </a>
+          <a href="https://github.com/iamDVincci/audiobox-downloads#installation" target="_blank" rel="noopener">
+            <span>Architecture Docs</span>
+            <span class="burger-meta">Guide</span>
+          </a>
+          <a href="https://github.com/iamDVincci/audiobox-downloads" target="_blank" rel="noopener">
+            <span>Public Downloads Repo</span>
+            <span class="burger-meta">Repo</span>
+          </a>
+          <div class="sep"></div>
+          <a href="#" id="burger-dl-exe" download="AudioBox-0.1.0-windows-x64-setup.exe">
+            <span>Download Windows .exe</span>
+            <span class="burger-meta">198.5 MB</span>
+          </a>
+          <a href="#" id="burger-dl-zip" download="AudioBox-0.1.0-windows-x64-portable.zip">
+            <span>Download Portable .zip</span>
+            <span class="burger-meta">255.0 MB</span>
+          </a>
+          <a href="https://github.com/iamDVincci/audiobox-downloads/releases" target="_blank" rel="noopener">
+            <span>macOS .dmg Releases</span>
+            <span class="burger-meta">CI</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Center Hero Typography + Direct Download Controls -->
+    <div class="hero-head" id="hero-head">
+      <h1 class="headline">
+        <span class="headline-desktop">
+          <span>Restore studio-grade audio</span>
+          <span>for every recording</span>
+        </span>
+        <span class="headline-phone">
+          <span>Restore studio-grade</span>
+          <span>audio for every</span>
+          <span>recording</span>
+        </span>
+      </h1>
+      <p class="subline">
+        Audio Box runs 48 kHz neural denoising, dereverb, and vocal finishing 100% offline.
+      </p>
+
+      <div class="cta-row">
+        <a class="btn-primary" id="download-primary" href="#" download="AudioBox-0.1.0-windows-x64-setup.exe">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12" />
+            <path d="m7 10 5 5 5-5" />
+            <path d="M4 19h16" />
+          </svg>
+          <span id="download-primary-label">Download Installer</span>
+        </a>
+
+        <div class="btn-glass-wrap">
+          <button class="btn-glass" id="downloads-toggle" type="button" aria-expanded="false" aria-controls="download-menu">
+            <span>All Downloads</span>
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6l4 4 4-4" />
+            </svg>
+          </button>
+
+          <div class="download-menu" id="download-menu" role="menu">
+            <a class="dl-item" id="dl-setup" href="#" download="AudioBox-0.1.0-windows-x64-setup.exe">
+              <div>
+                <strong>Windows x64 Installer</strong>
+                <small>AudioBox-0.1.0-windows-x64-setup.exe</small>
+              </div>
+              <span class="dl-tag">198.5 MB</span>
+            </a>
+            <a class="dl-item" id="dl-portable" href="#" download="AudioBox-0.1.0-windows-x64-portable.zip">
+              <div>
+                <strong>Windows x64 Portable</strong>
+                <small>AudioBox-0.1.0-windows-x64-portable.zip</small>
+              </div>
+              <span class="dl-tag">255.0 MB</span>
+            </a>
+            <a class="dl-item" href="https://github.com/iamDVincci/audiobox-downloads/releases" target="_blank" rel="noopener">
+              <div>
+                <strong>macOS .dmg &amp; Releases</strong>
+                <small>Apple Silicon &amp; Intel via GitHub</small>
+              </div>
+              <span class="dl-tag">macOS</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage Floor: Flex-Centered Silhouette Anchor + Locked Cards -->
+    <div class="stage-floor">
+      <div class="silhouette-anchor" id="silhouette-anchor">
+        <div class="silhouette-motion" id="silhouette-wrap" aria-hidden="true">
+          <img
+            class="silhouette-img"
+            id="silhouette-img"
+            src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/b5703dce-12a2-4177-8b07-8c158121d986.png"
+            alt="Side-profile creator silhouette"
+            crossorigin="anonymous"
+          />
+        </div>
+
+        <!-- Left Card ("Restore Take") anchored to left side of silhouette neck -->
+        <div class="card-left" id="card-left">
+          <div class="card-left-top">
+            <span class="card-left-badge" aria-hidden="true">
+              <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
+                <rect x="2.2" y="4.5" width="2.4" height="7" rx="1.1" fill="#E6B9D9" />
+                <rect x="6.8" y="2.2" width="2.4" height="11.6" rx="1.1" fill="#E6B9D9" />
+                <rect x="11.4" y="5.5" width="2.4" height="5" rx="1.1" fill="#E6B9D9" />
+              </svg>
+            </span>
+            <span class="card-left-meta" id="card-left-status">48 kHz</span>
+          </div>
+
+          <div class="card-left-title">Restore Take</div>
+
+          <div class="card-left-controls">
+            <button class="profile-field" id="profile-toggle" type="button" aria-expanded="false" aria-controls="profile-menu">
+              <span id="profile-label">Warm Broadcast</span>
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 6l4 4 4-4" />
+              </svg>
+            </button>
+
+            <div class="profile-menu" id="profile-menu" role="listbox" aria-label="Vocal profiles">
+              <button class="profile-opt active" type="button" data-profile="Warm Broadcast">Warm Broadcast</button>
+              <button class="profile-opt" type="button" data-profile="Natural Clean">Natural Clean</button>
+              <button class="profile-opt" type="button" data-profile="Crisp Condenser">Crisp Condenser</button>
+              <button class="profile-opt" type="button" data-profile="Heavy Restore">Heavy Restore</button>
+            </div>
+
+            <button class="process-btn" id="process-btn" type="button">
+              <span id="process-label">Process</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Card anchored to right jaw/shoulder of silhouette -->
+        <div class="card-right" id="card-right">
+          <div class="tool-row">
+            <button class="tool-chip" id="tool-reset" type="button" aria-label="Reset take preview">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+            </button>
+            <button class="tool-chip" id="tool-copy" type="button" aria-label="Copy verdict metrics">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="11" height="11" rx="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+            </button>
+            <button class="tool-chip" id="tool-preset" type="button" aria-label="Cycle finishing note">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="5" r="1.4" fill="currentColor" stroke="none" />
+                <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+                <circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="chat-bubble" id="chat-bubble">
+            Take 2 finished at -16.0 LUFS · UTMOS 4.3 · 100% offline.
+          </div>
+
+          <form class="chat-input-bar" id="chat-form">
+            <input
+              class="chat-input"
+              id="chat-input"
+              type="text"
+              placeholder="Reduce room echo & warmth…"
+              aria-label="Restoration prompt"
+            />
+            <button class="send-btn" id="send-btn" type="submit" aria-label="Apply note">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m22 2-7 20-4-9-9-4Z" />
+                <path d="M22 2 11 13" />
+              </svg>
+            </button>
+            <div class="mic-wrap">
+              <span class="mic-ring" id="mic-ring" aria-hidden="true"></span>
+              <button class="mic-btn" id="mic-btn" type="button" aria-label="Toggle live voice audition" aria-pressed="false">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="2" width="6" height="11" rx="3" />
+                  <path d="M5 10a7 7 0 0 0 14 0" />
+                  <line x1="12" y1="17" x2="12" y2="22" />
+                </svg>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Velvet Noir Footer -->
+  <footer class="site-footer" id="site-footer">
+    <div class="footer-inner">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="#" aria-label="Audio Box Top">
+            <span class="logo-tile" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                <rect x="2.2" y="4.5" width="2.4" height="7" rx="1.1" fill="#0F0D11" />
+                <rect x="6.8" y="2.2" width="2.4" height="11.6" rx="1.1" fill="#0F0D11" />
+                <rect x="11.4" y="5.5" width="2.4" height="5" rx="1.1" fill="#0F0D11" />
+              </svg>
+            </span>
+            <span class="brand-label">Audio Box</span>
+          </a>
+          <p class="footer-tagline">
+            100% offline 48 kHz AI audio restoration &amp; studio vocal finishing. Non-destructive takes with lossless video remux.
+          </p>
+          <span class="footer-status-pill">
+            <span class="footer-status-dot" aria-hidden="true"></span>
+            <span>100% Offline · ONNX Engine</span>
+          </span>
+          <a class="footer-dl-cta" id="footer-dl-btn" href="#" download="AudioBox-0.1.0-windows-x64-setup.exe">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12" />
+              <path d="m7 10 5 5 5-5" />
+              <path d="M4 19h16" />
+            </svg>
+            <span>Download Windows Installer</span>
+          </a>
+        </div>
+
+        <div class="footer-col">
+          <h3>Downloads</h3>
+          <ul class="footer-links">
+            <li>
+              <a id="footer-dl-exe" href="#" download="AudioBox-0.1.0-windows-x64-setup.exe">
+                <span>Windows x64 Setup</span>
+                <span class="footer-chip">198.5 MB</span>
+              </a>
+            </li>
+            <li>
+              <a id="footer-dl-zip" href="#" download="AudioBox-0.1.0-windows-x64-portable.zip">
+                <span>Windows Portable .zip</span>
+                <span class="footer-chip">255.0 MB</span>
+              </a>
+            </li>
+            <li>
+              <a href="https://github.com/iamDVincci/audiobox-downloads/releases" target="_blank" rel="noopener">
+                <span>macOS .dmg Releases</span>
+                <span class="footer-chip">Universal</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h3>Pipeline</h3>
+          <ul class="footer-links">
+            <li><span>S1 Repair &amp; De-clip</span></li>
+            <li><span>S2–S3 DPDFNet 48 kHz</span></li>
+            <li><span>S4 WPE Dereverb</span></li>
+            <li><span>S5 LavaSR BWE</span></li>
+            <li><span>S6–S7 Studio DSP &amp; R128</span></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h3>Resources</h3>
+          <ul class="footer-links">
+            <li><a href="https://github.com/iamDVincci/audiobox-downloads#installation" target="_blank" rel="noopener">Desktop Build Guide</a></li>
+            <li><a href="https://github.com/iamDVincci/audiobox-downloads#pipeline" target="_blank" rel="noopener">Engineering Spec</a></li>
+            <li><a href="https://github.com/iamDVincci/audiobox-downloads" target="_blank" rel="noopener">GitHub Repository</a></li>
+            <li><a href="https://github.com/iamDVincci/audiobox-downloads/releases" target="_blank" rel="noopener">Release Notes</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 Audio Box · Local-first desktop audio studio</span>
+        <span class="footer-bottom-right">v0.1.0 · MIT / Apache-2.0 / LGPL · Zero cloud telemetry</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var heroEl = document.getElementById('hero');
+
+      // ------------------------------------------------------------
+      // 1. Direct Installer URL Resolution (local preview / file / GitHub)
+      // ------------------------------------------------------------
+      var SETUP_FILE = 'AudioBox-0.1.0-windows-x64-setup.exe';
+      var PORTABLE_FILE = 'AudioBox-0.1.0-windows-x64-portable.zip';
+      var GH_LATEST = 'https://github.com/iamDVincci/audiobox-downloads/releases/latest/download/';
+
+      function resolveReleaseUrl(filename) {
+        var host = window.location.hostname;
+        if (window.location.protocol === 'file:') {
+          return '../release/' + filename;
+        }
+        if (host === '127.0.0.1' || host === 'localhost') {
+          return '/release/' + filename;
+        }
+        return GH_LATEST + filename;
+      }
+
+      var primaryDl = document.getElementById('download-primary');
+      var primaryDlLabel = document.getElementById('download-primary-label');
+      var setupHref = resolveReleaseUrl(SETUP_FILE);
+      var portableHref = resolveReleaseUrl(PORTABLE_FILE);
+
+      primaryDl.href = setupHref;
+      document.getElementById('dl-setup').href = setupHref;
+      document.getElementById('dl-portable').href = portableHref;
+      document.getElementById('burger-dl-exe').href = setupHref;
+      document.getElementById('burger-dl-zip').href = portableHref;
+      document.getElementById('footer-dl-btn').href = setupHref;
+      document.getElementById('footer-dl-exe').href = setupHref;
+      document.getElementById('footer-dl-zip').href = portableHref;
+
+      primaryDl.addEventListener('click', function () {
+        primaryDlLabel.textContent = 'Downloading Setup…';
+        setTimeout(function () {
+          primaryDlLabel.textContent = 'Download Installer';
+        }, 2200);
+      });
+
+      // ------------------------------------------------------------
+      // 2. Popovers & Full Cross-Screen Card Interactivity
+      // ------------------------------------------------------------
+      var dlToggle = document.getElementById('downloads-toggle');
+      var dlMenu = document.getElementById('download-menu');
+      var burgerBtn = document.getElementById('burger-btn');
+      var burgerMenu = document.getElementById('burger-popover');
+      var pipelineBtn = document.getElementById('pipeline-toggle');
+      var pipelineMenu = document.getElementById('pipeline-dropdown');
+      var profileBtn = document.getElementById('profile-toggle');
+      var profileMenu = document.getElementById('profile-menu');
+      var profileLabel = document.getElementById('profile-label');
+      var chatBubble = document.getElementById('chat-bubble');
+      var statusBadge = document.getElementById('card-left-status');
+      var processBtn = document.getElementById('process-btn');
+      var processLabel = document.getElementById('process-label');
+
+      function closeMenus() {
+        dlMenu.classList.remove('open');
+        dlToggle.setAttribute('aria-expanded', 'false');
+        burgerMenu.classList.remove('open');
+        burgerBtn.setAttribute('aria-expanded', 'false');
+        pipelineMenu.classList.remove('open');
+        pipelineBtn.setAttribute('aria-expanded', 'false');
+        profileMenu.classList.remove('open');
+        profileBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      function wireToggle(btn, menu) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var next = !menu.classList.contains('open');
+          closeMenus();
+          if (next) {
+            menu.classList.add('open');
+            btn.setAttribute('aria-expanded', 'true');
+          }
+        });
+      }
+
+      wireToggle(dlToggle, dlMenu);
+      wireToggle(burgerBtn, burgerMenu);
+      wireToggle(pipelineBtn, pipelineMenu);
+      wireToggle(profileBtn, profileMenu);
+
+      document.addEventListener('click', function (e) {
+        if (
+          !dlMenu.contains(e.target) &&
+          !burgerMenu.contains(e.target) &&
+          !pipelineMenu.contains(e.target) &&
+          !profileMenu.contains(e.target)
+        ) {
+          closeMenus();
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeMenus();
+      });
+
+      var selectedProfile = 'Warm Broadcast';
+      var PROFILE_SUMMARIES = {
+        'Warm Broadcast': 'Take 2 finished at -16.0 LUFS · UTMOS 4.3 · Warm Broadcast.',
+        'Natural Clean': 'Take 3 finished at -16.0 LUFS · UTMOS 4.2 · Natural Clean.',
+        'Crisp Condenser': 'Take 4 finished at -16.0 LUFS · UTMOS 4.4 · Crisp Condenser.',
+        'Heavy Restore': 'Take 5 finished at -19.0 LUFS · SNR 45.4 dB · Heavy Restore.'
+      };
+
+      var profileOpts = profileMenu.querySelectorAll('.profile-opt');
+      profileOpts.forEach(function (opt) {
+        opt.addEventListener('click', function (e) {
+          e.stopPropagation();
+          selectedProfile = opt.getAttribute('data-profile') || 'Warm Broadcast';
+          profileLabel.textContent = selectedProfile;
+          profileOpts.forEach(function (o) {
+            o.classList.toggle('active', o === opt);
+          });
+          closeMenus();
+        });
+      });
+
+      var voiceBurstUntil = 0;
+      var procTimers = [];
+      processBtn.addEventListener('click', function () {
+        procTimers.forEach(clearTimeout);
+        procTimers = [];
+        processLabel.textContent = 'Running…';
+        statusBadge.textContent = 'S2/S3';
+        voiceBurstUntil = performance.now() + 2600;
+        ensureLoop();
+        procTimers.push(setTimeout(function () {
+          processLabel.textContent = 'Done';
+          statusBadge.textContent = 'UTMOS 4.3';
+          chatBubble.textContent = PROFILE_SUMMARIES[selectedProfile] || PROFILE_SUMMARIES['Warm Broadcast'];
+        }, 420));
+        procTimers.push(setTimeout(function () {
+          processLabel.textContent = 'Process';
+          statusBadge.textContent = '48 kHz';
+        }, 2400));
+      });
+
+      var PRESET_NOTES = [
+        'Reduce room echo & warmth…',
+        'Fix mic clipping & 60 Hz hum…',
+        'Master podcast to -16 LUFS…'
+      ];
+      var noteIdx = 0;
+      var chatInput = document.getElementById('chat-input');
+
+      document.getElementById('tool-reset').addEventListener('click', function () {
+        chatBubble.textContent = 'Take 2 finished at -16.0 LUFS · UTMOS 4.3 · 100% offline.';
+        chatInput.value = '';
+        chatInput.placeholder = PRESET_NOTES[0];
+      });
+
+      document.getElementById('tool-copy').addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          try { navigator.clipboard.writeText(chatBubble.textContent || '').catch(function () {}); } catch (_) {}
+        }
+        var prev = chatBubble.textContent;
+        chatBubble.textContent = 'Copied verdict metrics to clipboard.';
+        setTimeout(function () {
+          chatBubble.textContent = prev;
+        }, 1200);
+      });
+
+      document.getElementById('tool-preset').addEventListener('click', function () {
+        noteIdx = (noteIdx + 1) % PRESET_NOTES.length;
+        chatInput.value = PRESET_NOTES[noteIdx].replace(/…$/, '');
+      });
+
+      document.getElementById('chat-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var note = (chatInput.value || '').trim() || (chatInput.placeholder || PRESET_NOTES[0]).replace(/…$/, '');
+        voiceBurstUntil = performance.now() + 1800;
+        ensureLoop();
+        chatBubble.textContent = 'Applied "' + note + '" via ' + selectedProfile + ' (-16.0 LUFS).';
+      });
+
+      // ------------------------------------------------------------
+      // 3. Dense Inline SVG Pixel-Dot Equaliser (~138 cols, ~2,000 lit dots)
+      // ------------------------------------------------------------
+      var eqSvg = document.getElementById('eq-svg');
+      var eqWrap = document.getElementById('eq-wrap');
+      var navEl = document.getElementById('nav');
+      var headEl = document.getElementById('hero-head');
+      var silWrap = document.getElementById('silhouette-wrap');
+      var cardLeft = document.getElementById('card-left');
+      var cardRight = document.getElementById('card-right');
+      var micRing = document.getElementById('mic-ring');
+      var micBtn = document.getElementById('mic-btn');
+
+      var NS = 'http://www.w3.org/2000/svg';
+      var COLS = 138;
+      var MAX_ROWS = 28;
+      var DOT_SIZE = 5.4;
+      var COL_STEP = 1200 / COLS;
+      var ROW_STEP = 7.8;
+      var BASE_Y_LEFT = 256;
+      var BASE_Y_RIGHT = 242;
+
+      var ROW_COLORS = [
+        '#FFFFFF', '#FFF9FD', '#FFF2FA', '#FFE9F7', '#FFE0F4', '#FFD7F2',
+        '#FACEEB', '#F4C5E5', '#EEBEE0', '#E6B9D9', '#E0B0D3', '#D9A7CC',
+        '#D29EC6', '#CA97BF', '#C49AB8', '#BD8EB2', '#B584AB', '#AC79A2',
+        '#A4709A', '#9A6590', '#905B86', '#86527C', '#7C4A72', '#714368',
+        '#663E5E', '#5A3E53', '#50344A', '#45263E'
+      ];
+
+      var columns = [];
+      var frag = document.createDocumentFragment();
+
+      for (var c = 0; c < COLS; c++) {
+        var u = c / (COLS - 1);
+        var p1 = Math.exp(-Math.pow((u - 0.14) / 0.055, 2));
+        var p2 = Math.exp(-Math.pow((u - 0.34) / 0.065, 2));
+        var p3 = Math.exp(-Math.pow((u - 0.50) / 0.085, 2));
+        var p4 = Math.exp(-Math.pow((u - 0.74) / 0.060, 2));
+        var p5 = Math.exp(-Math.pow((u - 0.90) / 0.045, 2));
+        var env = 0.24 + 0.56 * Math.max(p1 * 0.85, p2 * 0.78, p3, p4 * 0.9, p5 * 0.72);
+        var fine = 0.5 + 0.5 * Math.sin(c * 0.73 + 0.3) * Math.cos(c * 0.31);
+        var restH = Math.max(6, Math.min(23, Math.round(7 + env * 13 + fine * 3.2)));
+        var baseY = BASE_Y_LEFT + (BASE_Y_RIGHT - BASE_Y_LEFT) * u;
+        var x = c * COL_STEP + (COL_STEP - DOT_SIZE) * 0.5;
+
+        var rects = new Array(MAX_ROWS);
+        for (var r = 0; r < MAX_ROWS; r++) {
+          var rect = document.createElementNS(NS, 'rect');
+          var y = baseY - (r + 1) * ROW_STEP;
+          rect.setAttribute('x', x.toFixed(1));
+          rect.setAttribute('y', y.toFixed(1));
+          rect.setAttribute('width', DOT_SIZE.toFixed(1));
+          rect.setAttribute('height', DOT_SIZE.toFixed(1));
+          rect.setAttribute('rx', '1.1');
+          rect.setAttribute('fill', ROW_COLORS[Math.min(ROW_COLORS.length - 1, r)]);
+          var alpha = r < 4 ? 0.98 : Math.max(0.58, 0.96 - (r / MAX_ROWS) * 0.26);
+          rect.setAttribute('fill-opacity', r < restH ? alpha.toFixed(2) : '0');
+          frag.appendChild(rect);
+          rects[r] = { el: rect, alpha: alpha };
+        }
+
+        columns.push({
+          idx: c,
+          u: u,
+          restH: restH,
+          lastH: restH,
+          bandPhase: c * 0.44,
+          bandFreq: 1.4 + (c % 7) * 0.22,
+          rects: rects
+        });
+      }
+      eqSvg.appendChild(frag);
+
+      // ------------------------------------------------------------
+      // 4. Live Voice Motion Driven by Page Clock + Audition Control
+      // ------------------------------------------------------------
+      var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      heroEl.setAttribute('data-reduced-motion', String(reducedMotion));
+
+      var micAudition = !reducedMotion;
+      micBtn.setAttribute('aria-pressed', micAudition ? 'true' : 'false');
+      heroEl.setAttribute('data-voice-state', reducedMotion ? 'reduced' : 'active');
+
+      var rippleCenterU = 0.50;
+      heroEl.addEventListener('pointermove', function (e) {
+        if (!e.isPrimary) return;
+        var r = heroEl.getBoundingClientRect();
+        rippleCenterU = Math.min(0.85, Math.max(0.15, (e.clientX - r.left) / Math.max(r.width, 1)));
+      }, { passive: true });
+
+      micBtn.addEventListener('click', function () {
+        micAudition = !micAudition;
+        micBtn.setAttribute('aria-pressed', micAudition ? 'true' : 'false');
+        heroEl.setAttribute('data-voice-state', micAudition ? 'talking' : 'muted');
+        if (micAudition) {
+          voiceBurstUntil = performance.now() + 1400;
+          ensureLoop();
+        } else {
+          micRing.style.transform = 'scale(1)';
+          micRing.style.opacity = '0.22';
+          micRing.style.boxShadow = '0 0 0 rgba(230, 185, 217, 0)';
+        }
+      });
+
+      var PHRASES = [
+        { talk: 2.35, pause: 0.32, amp: 0.95 },
+        { talk: 1.75, pause: 0.22, amp: 0.80 },
+        { talk: 2.70, pause: 0.44, amp: 1.00 },
+        { talk: 1.95, pause: 0.28, amp: 0.86 },
+        { talk: 2.50, pause: 0.38, amp: 0.96 },
+        { talk: 1.65, pause: 0.24, amp: 0.78 }
+      ];
+      var CYCLE_TOTAL = 0;
+      var PHRASE_SPANS = PHRASES.map(function (p) {
+        var start = CYCLE_TOTAL;
+        var talkEnd = start + p.talk;
+        CYCLE_TOTAL = talkEnd + p.pause;
+        return { start: start, talkEnd: talkEnd, end: CYCLE_TOTAL, amp: p.amp };
+      });
+
+      function voiceEnvelope(tSec) {
+        if (tSec < 0) return 0;
+        var modT = tSec % CYCLE_TOTAL;
+        for (var i = 0; i < PHRASE_SPANS.length; i++) {
+          var sp = PHRASE_SPANS[i];
+          if (modT < sp.end) {
+            if (modT >= sp.talkEnd) return 0.06;
+            var local = modT - sp.start;
+            var dur = sp.talkEnd - sp.start;
+            var fade = Math.min(1, local / 0.12) * Math.min(1, (dur - local) / 0.16);
+            var syl = 0.5 + 0.5 * Math.sin(local * 6.0 * Math.PI * 2);
+            var weight = 0.55 + 0.45 * Math.sin(local * 2.3 + i * 1.7);
+            return fade * sp.amp * (0.28 + 0.72 * Math.pow(syl, 1.25) * weight);
+          }
+        }
+        return 0;
+      }
+
+      var clockNode = document.getElementById('va-clock');
+      var masterClock = null;
+      if (clockNode && typeof clockNode.animate === 'function') {
+        try {
+          masterClock = clockNode.animate(
+            [{ transform: 'translateX(0px)' }, { transform: 'translateX(1px)' }],
+            { duration: 3600000, iterations: Infinity }
+          );
+        } catch (_) {
+          masterClock = null;
+        }
+      }
+      var bootAt = performance.now();
+
+      function readClockSec() {
+        if (masterClock) {
+          var ct = masterClock.currentTime;
+          var ms = typeof ct === 'number' ? ct : (ct && typeof ct.value === 'number' ? ct.value : NaN);
+          if (Number.isFinite(ms) && ms > 0) return ms / 1000;
+        }
+        return (performance.now() - bootAt) / 1000;
+      }
+
+      function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+      function easeOutCubic(x) { var inv = 1 - clamp01(x); return 1 - inv * inv * inv; }
+
+      var rafId = 0;
+      function ensureLoop() {
+        if (!rafId) rafId = requestAnimationFrame(tick);
+      }
+
+      function tick() {
+        rafId = 0;
+        var t = readClockSec();
+
+        if (!reducedMotion) {
+          var navP = easeOutCubic((t - 0.04) / 0.85);
+          navEl.style.opacity = navP.toFixed(3);
+          navEl.style.transform = 'translateY(' + (-8 * (1 - navP)).toFixed(2) + 'px)';
+
+          var headP = easeOutCubic((t - 0.10) / 0.95);
+          headEl.style.opacity = headP.toFixed(3);
+          headEl.style.transform = 'translateY(' + (10 * (1 - headP)).toFixed(2) + 'px)';
+
+          var eqP = easeOutCubic((t - 0.16) / 1.15);
+          eqWrap.style.opacity = eqP.toFixed(3);
+
+          var silP = easeOutCubic((t - 0.20) / 1.15);
+          silWrap.style.opacity = silP.toFixed(3);
+          silWrap.style.transform = 'translateY(' + (14 * (1 - silP)).toFixed(2) + 'px)';
+
+          var c1P = easeOutCubic((t - 0.42) / 1.05);
+          cardLeft.style.opacity = c1P.toFixed(3);
+          cardLeft.style.transform = 'translateY(' + (16 * (1 - c1P)).toFixed(2) + 'px)';
+
+          var c2P = easeOutCubic((t - 0.54) / 1.02);
+          cardRight.style.opacity = c2P.toFixed(3);
+          cardRight.style.transform = 'translateY(' + (16 * (1 - c2P)).toFixed(2) + 'px)';
+        }
+
+        var boosting = performance.now() < voiceBurstUntil;
+        if ((micAudition && (t >= 1.1 || reducedMotion)) || boosting) {
+          var voiceTime = reducedMotion ? (performance.now() - bootAt) / 1000 : Math.max(0, t - 1.1);
+          var centerVoice = Math.min(1, voiceEnvelope(voiceTime) + (boosting ? 0.25 : 0));
+
+          for (var c = 0; c < COLS; c++) {
+            var col = columns[c];
+            var delay = Math.abs(col.u - rippleCenterU) * 0.46;
+            var v = Math.min(1, voiceEnvelope(voiceTime - delay) + (boosting ? 0.22 : 0));
+            var wobble = 0.5 + 0.5 * Math.sin(voiceTime * col.bandFreq + col.bandPhase);
+            var delta = Math.round(v * wobble * 5.6 - 1.2);
+            delta = Math.max(-2, Math.min(4, delta));
+            var targetH = Math.max(4, Math.min(MAX_ROWS, col.restH + delta));
+
+            if (targetH !== col.lastH) {
+              var lo = Math.min(targetH, col.lastH);
+              var hi = Math.max(targetH, col.lastH);
+              for (var r = lo; r < hi; r++) {
+                var dot = col.rects[r];
+                var on = r < targetH;
+                dot.el.setAttribute('fill-opacity', on ? dot.alpha.toFixed(2) : '0');
+              }
+              col.lastH = targetH;
+            }
+          }
+
+          var ringScale = 1 + centerVoice * 0.52;
+          var ringAlpha = 0.24 + centerVoice * 0.72;
+          var glowPx = Math.round(6 + centerVoice * 18);
+          micRing.style.transform = 'scale(' + ringScale.toFixed(3) + ')';
+          micRing.style.opacity = ringAlpha.toFixed(3);
+          micRing.style.boxShadow = '0 0 ' + glowPx + 'px rgba(230, 185, 217, ' + (0.36 + centerVoice * 0.56).toFixed(2) + ')';
+        } else if (!micAudition) {
+          micRing.style.transform = 'scale(1)';
+          micRing.style.opacity = '0.22';
+          micRing.style.boxShadow = '0 0 0 rgba(230, 185, 217, 0)';
+        }
+
+        if (!reducedMotion || micAudition || boosting) {
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      if (!reducedMotion) {
+        ensureLoop();
+      } else {
+        eqWrap.style.opacity = '1';
+      }
+    })();
+  </script>
+</body>
+</html>
