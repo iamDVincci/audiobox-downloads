@@ -8,15 +8,15 @@ Website: [https://iamdvincci.github.io/audiobox-downloads/](https://iamdvincci.g
 
 Latest installers are hosted on [GitHub Releases](https://github.com/iamDVincci/audiobox-downloads/releases):
 
-- **Windows Installer (.exe)** (`v0.1.0`, 198.54 MB): [`AudioBox-0.1.0-windows-x64-setup.exe`](https://github.com/iamDVincci/audiobox-downloads/releases/latest/download/AudioBox-0.1.0-windows-x64-setup.exe)
-- **Windows Portable (.zip)** (`v0.1.0`, 254.99 MB): [`AudioBox-0.1.0-windows-x64-portable.zip`](https://github.com/iamDVincci/audiobox-downloads/releases/latest/download/AudioBox-0.1.0-windows-x64-portable.zip)
+- **Windows Installer (.exe)** (`v0.1.0`, 198.59 MB): [`AudioBox-0.1.0-windows-x64-setup.exe`](https://github.com/iamDVincci/audiobox-downloads/releases/latest/download/AudioBox-0.1.0-windows-x64-setup.exe)
+- **Windows Portable (.zip)** (`v0.1.0`, 260.18 MB): [`AudioBox-0.1.0-windows-x64-portable.zip`](https://github.com/iamDVincci/audiobox-downloads/releases/latest/download/AudioBox-0.1.0-windows-x64-portable.zip)
 - **macOS (.dmg)**: Track upcoming builds on [Releases](https://github.com/iamDVincci/audiobox-downloads/releases)
 
 ### SHA-256 Checksums (`v0.1.0`)
 
 ```text
-366c0f05841103a4b4565c0353aa5a8c8347c7ecb3eec38f4a56abdbf780d89f  AudioBox-0.1.0-windows-x64-setup.exe
-bda5876dcce2c073ee829300ec3564cca8cdd81904f27a6ecebf4a6c21327ccc  AudioBox-0.1.0-windows-x64-portable.zip
+88930809dd4b4a7d269be142a62739e9d5bf400c8033e557936c838bc879a9e8  AudioBox-0.1.0-windows-x64-setup.exe
+7f58f9bfa6e5dbaf7cdc883db0b529ab8e9bba8cb2fa5643e6cd127e89f2c14c  AudioBox-0.1.0-windows-x64-portable.zip
 ```
 
 ## Pipeline
